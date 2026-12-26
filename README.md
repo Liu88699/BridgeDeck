@@ -10,6 +10,24 @@
 
 ---
 
+## 📸 实机展示
+
+<p align="center">
+  <img src="./docs/screenshots/01-pc-console.png" alt="BridgeDeck 电脑端控制台" width="880" />
+  <br />
+  <sub>💻 <strong>电脑端控制台</strong>：管理应用适配脚本、AI 自动适配向导、Agent CLI/MCP 接入与手机扫码配对</sub>
+</p>
+
+| 主页四模块 | 文件管理 | 适配软件列表 | 历史对话 | 原生对话框 |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="./docs/screenshots/03-phone-home.png" alt="手机主页四模块" width="180" /> | <img src="./docs/screenshots/04-phone-files.png" alt="手机电脑文件管理" width="180" /> | <img src="./docs/screenshots/02-adapted-apps.png" alt="手机适配软件列表" width="180" /> | <img src="./docs/screenshots/05-phone-history.png" alt="手机历史对话列表" width="180" /> | <img src="./docs/screenshots/06-phone-chat.png" alt="手机原生对话框" width="180" /> |
+| 远程桌面、电脑文件、适配软件与我的 AI 四大模块一目了然 | 浏览白名单目录，在线预览编辑、拍照及大文件分片直传 | 查看已适配桌面软件，支持手机端一键导入跨电脑脚本 | 实时同步电脑侧边栏项目与最近历史对话，随手切换 | 原生竖屏对话排版，直接发消息、传文件与切换模型 |
+
+### ⚡ 脚本让操作更便捷
+电脑端运行 BridgeDeck 的应用适配脚本（`.bridgedeck-script.json`）后，目标软件的**按键、项目/对话列表、聊天流与模型参数**会被后台自动对齐并重排为手机原生界面——**不用再在远程桌面里放大画面逐个找小按钮点，点开就是顺手的原生对话框**。遇到新软件或装了主题美化包/插件的界面，只需点击电脑端 **「🤖 AI 自动适配向导」** 即可为任意桌面软件快速生成适配脚本，导出的轻量脚本文件可直接**跨电脑导入复用**。
+
+---
+
 ## ✨ 核心特性一览
 
 ### 1. 🖥️ 远程桌面（屏幕无级放大 + 虚拟鼠标 + 电脑虚拟键盘）
@@ -171,6 +189,12 @@ BridgeDeck/
 ├── scripts/              # 构建打包、CLI 脱敏控件树抓取 (inspect-window-uia.mjs)、跨电脑验证与 E2E 测试脚本
 └── docs/                 # Agent CLI/MCP 指南、AI 适配指南与 GitHub 开源发布教程
 ```
+
+---
+
+## 🗺️ 路线图
+
+- [ ] **手机端开放 API 接口（Mobile AI 极速接管）**：后续为手机端增加标准化 API 接口，让手机上的 AI 助手能够通过 API 更快接管电脑操作（直接读取电脑界面状态、下发指令、触发预定脚本），而不只是由人手动点按操作。
 
 ---
 
