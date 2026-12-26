@@ -1051,10 +1051,19 @@ public class BridgeUiaHelper {
     }
 
     IntPtr h = proc.MainWindowHandle;
-    bool needForeground = (cmd == "send" || cmd == "scroll" || cmd == "popup-options" || cmd == "popup-select" || cmd == "model-info" || cmd == "model-set" || cmd == "muse-settings-get" || cmd == "muse-settings-set" || cmd == "agy-model-info" || cmd == "agy-model-set" || cmd == "agy-perm-info" || cmd == "agy-perm-set");
+    bool needForeground = (cmd == "focus" || cmd == "send" || cmd == "scroll" || cmd == "popup-options" || cmd == "popup-select" || cmd == "model-info" || cmd == "model-set" || cmd == "muse-settings-get" || cmd == "muse-settings-set" || cmd == "agy-model-info" || cmd == "agy-model-set" || cmd == "agy-perm-info" || cmd == "agy-perm-set");
+    bool focusOnly = GetArg(args, "--front", "0") == "1";
     bool focusMax = GetArg(args, "--maximize", "0") == "1";
-    Rectangle rect = EnsureFocusAndWake(h, needForeground || focusMax, focusMax);
+    Rectangle rect = EnsureFocusAndWake(h, needForeground || focusMax || focusOnly, focusMax);
     var root = ResolveUiaRoot(h, uiaMatch);
+
+    if (cmd == "focus") {
+      Console.WriteLine(JSON.Serialize(new Dictionary<string, object> {
+        { "ok", true }, { "running", true }, { "title", proc.MainWindowTitle },
+        { "winW", rect.Width }, { "winH", rect.Height }
+      }));
+      return;
+    }
 
     if (cmd == "agy-model-info") {
       string curModel = "";
@@ -2630,6 +2639,152 @@ foreach ($it in $items) {
         options: raw.options && raw.options.length > 0 ? raw.options : ['每次询问', '始终允许', '始终拒绝'],
       },
       snapshot: this.parseSnapshot(script, raw),
+    };
+  }
+
+  /**
+   * Fast raw window operations for CLI / MCP / Predefined TaskFlow Engine (works on ANY Windows app).
+   */
+  async focusWindow(windowMatch: string, maximize = false): Promise<{ ok: boolean; running: boolean; title?: string }> {
+    const res = await this.execHelper([
+      'focus',
+      '--match-b64',
+      this.b64(windowMatch),
+      '--front',
+      '1',
+      '--maximize',
+      maximize ? '1' : '0',
+    ]);
+    return { ok: Boolean(res.ok), running: Boolean(res.running), title: res.title };
+  }
+
+  async dumpRawWindowNodes(windowMatch: string, uiaWindowMatch?: string): Promise<RawUiaDump> {
+    const args = ['dump', '--match-b64', this.b64(windowMatch), '--maximize', '0'];
+    if (uiaWindowMatch) args.push('--uia-match-b64', this.b64(uiaWindowMatch));
+    return this.execHelper(args);
+  }
+
+  async clickRawWindowControl(
+    windowMatch: string,
+    params: {
+      name: string;
+      uiaWindowMatch?: string;
+      exact?: boolean;
+      region?: string;
+      occ?: number;
+      ct?: string;
+      waitMs?: number;
+      forceClick?: boolean;
+    },
+  ): Promise<{ ok: boolean; running: boolean; error?: string; title?: string; nodeCount: number }> {
+    const args = [
+      'click',
+      '--match-b64',
+      this.b64(windowMatch),
+      '--name-b64',
+      this.b64(params.name),
+      '--exact',
+      params.exact ? '1' : '0',
+      '--region',
+      params.region || '',
+      '--occ',
+      String(params.occ || 0),
+      '--ct',
+      params.ct || '',
+      '--force-click',
+      params.forceClick ? '1' : '0',
+      '--wait',
+      String(params.waitMs ?? 250),
+    ];
+    if (params.uiaWindowMatch) args.push('--uia-match-b64', this.b64(params.uiaWindowMatch));
+    const raw = await this.execHelper(args);
+    return {
+      ok: Boolean(raw.ok),
+      running: Boolean(raw.running),
+      error: raw.error,
+      title: raw.title,
+      nodeCount: raw.nodes?.length || 0,
+    };
+  }
+
+  async sendRawWindowInput(
+    windowMatch: string,
+    params: {
+      text?: string;
+      files?: string[];
+      inputHints?: string[];
+      sendButtons?: string[];
+      uiaWindowMatch?: string;
+    },
+  ): Promise<{ ok: boolean; running: boolean; title?: string }> {
+    const args = [
+      'send',
+      '--match-b64',
+      this.b64(windowMatch),
+      '--hints-b64',
+      this.b64((params.inputHints || []).join('|')),
+      '--send-b64',
+      this.b64((params.sendButtons || []).join('|')),
+      '--text-b64',
+      this.b64(params.text || ''),
+      '--files-b64',
+      this.b64((params.files || []).filter(Boolean).join('\n')),
+    ];
+    if (params.uiaWindowMatch) args.push('--uia-match-b64', this.b64(params.uiaWindowMatch));
+    const raw = await this.execHelper(args);
+    return { ok: Boolean(raw.ok), running: Boolean(raw.running), title: raw.title };
+  }
+
+  /**
+   * Sends a message to an adapted app and optionally waits until `isThinking` becomes false,
+   * returning the latest assistant reply text + structured snapshot.
+   */
+  async sendAndWaitForReply(
+    script: AppAdapterScript,
+    text: string,
+    fileAbsPaths: string[] = [],
+    options: { waitForCompletion?: boolean; timeoutMs?: number } = {},
+  ): Promise<{ snapshot: AppScriptSnapshot; assistantReply: string; completed: boolean }> {
+    await this.ensureAppRunning(script);
+    let snap = await this.sendMessage(script, text, fileAbsPaths);
+    if (!options.waitForCompletion) {
+      const lastAsst = [...(snap.chat.messages || [])].reverse().find((m) => m.role === 'assistant');
+      const reply = lastAsst
+        ? lastAsst.blocks.map((b) => ('text' in b ? b.text : b.kind === 'list' ? b.items.join('\n') : '')).filter(Boolean).join('\n')
+        : '';
+      return { snapshot: snap, assistantReply: reply, completed: !snap.chat.isThinking };
+    }
+
+    const deadline = Date.now() + Math.max(3000, options.timeoutMs ?? 60000);
+    // Brief initial grace period so target app enters thinking state
+    await new Promise((r) => setTimeout(r, 900));
+    let idleStreak = 0;
+    while (Date.now() < deadline) {
+      snap = await this.getSnapshot(script, false);
+      if (snap.chat.activePrompt) {
+        // Paused on approval or VIP prompt — return immediately so caller Agent can handle!
+        break;
+      }
+      if (!snap.chat.isThinking) {
+        idleStreak++;
+        if (idleStreak >= 2) break;
+      } else {
+        idleStreak = 0;
+      }
+      await new Promise((r) => setTimeout(r, 850));
+    }
+
+    const lastAsst = [...(snap.chat.messages || [])].reverse().find((m) => m.role === 'assistant');
+    const assistantReply = lastAsst
+      ? lastAsst.blocks
+          .map((b) => ('text' in b ? b.text : b.kind === 'list' ? b.items.join('\n') : ''))
+          .filter(Boolean)
+          .join('\n')
+      : '';
+    return {
+      snapshot: snap,
+      assistantReply,
+      completed: !snap.chat.isThinking && !snap.chat.activePrompt,
     };
   }
 

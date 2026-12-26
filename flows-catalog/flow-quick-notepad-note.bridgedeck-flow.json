@@ -1,0 +1,35 @@
+{
+  "id": "flow-quick-notepad-note",
+  "name": "极速打开记事本写入笔记（毫秒级原生键鼠基准流）",
+  "version": "1.0.0",
+  "author": "BridgeDeck Official",
+  "description": "演示纯预定脚本驱动桌面软件：拉起记事本 → UIA 零延迟检测窗口就绪 → Win32 Unicode 零剪贴板直输文本，全程 < 1 秒。",
+  "tags": ["desktop", "notepad", "demo"],
+  "params": [
+    { "name": "content", "description": "要写入记事本的文本内容", "required": true, "defaultValue": "BridgeDeck Fast Script Automation!" }
+  ],
+  "steps": [
+    {
+      "type": "launch_app",
+      "label": "启动 Windows 记事本",
+      "target": "notepad.exe",
+      "waitWindowMatch": "Notepad",
+      "timeoutMs": 5000
+    },
+    {
+      "type": "type_text",
+      "label": "Unicode 极速直输内容",
+      "windowMatch": "Notepad",
+      "text": "{{content}}",
+      "pressEnter": true,
+      "waitMs": 120
+    },
+    {
+      "type": "extract_uia",
+      "label": "确认记事本窗口状态",
+      "windowMatch": "Notepad",
+      "maxNodes": 60
+    }
+  ],
+  "updatedAt": "2026-12-26T00:00:00.000Z"
+}

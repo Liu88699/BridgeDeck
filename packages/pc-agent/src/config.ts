@@ -4,6 +4,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import {
   AppAdapterScript,
+  AppTaskFlow,
   AuditLogEntry,
   ChannelConfig,
   ChatMessage,
@@ -21,6 +22,7 @@ import {
   createBuiltinMiniMaxScript,
   createBuiltinMuseScript,
 } from './extensions/app-script-runner.js';
+import { createBuiltinTaskFlows } from './extensions/task-flow-engine.js';
 
 export interface BridgeDeckConfig {
   version: number;
@@ -33,6 +35,7 @@ export interface BridgeDeckConfig {
   providers: ProviderPreset[];
   channels: ChannelConfig[];
   appScripts: AppAdapterScript[];
+  taskFlows: AppTaskFlow[];
   skills: QuickSkill[];
   inboxRules: InboxRule[];
   webhook: WebhookConfig;
@@ -270,6 +273,8 @@ function createDefaultConfig(): BridgeDeckConfig {
     createBuiltinMuseScript(primaryWsId),
   ];
 
+  const taskFlows: AppTaskFlow[] = createBuiltinTaskFlows();
+
   return {
     version: 1,
     port: Number(process.env.BRIDGEDECK_PORT || 19680),
@@ -281,6 +286,7 @@ function createDefaultConfig(): BridgeDeckConfig {
     providers,
     channels,
     appScripts,
+    taskFlows,
     skills,
     inboxRules,
     webhook: {
@@ -338,10 +344,20 @@ export class ConfigStore {
             };
           }
         }
+        const mergedFlows: AppTaskFlow[] = [...(parsed.taskFlows || [])];
+        for (const defFl of defaults.taskFlows) {
+          const existingIdx = mergedFlows.findIndex((f) => f.id === defFl.id);
+          if (existingIdx < 0) {
+            mergedFlows.push(defFl);
+          } else if (mergedFlows[existingIdx].builtIn) {
+            mergedFlows[existingIdx] = defFl;
+          }
+        }
         return {
           ...defaults,
           ...parsed,
           appScripts: mergedScripts,
+          taskFlows: mergedFlows,
           relay: {
             ...defaults.relay,
             ...(parsed.relay || {}),

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BridgeDeck 桌面控制台 · 远程桌面与 AI 应用适配</title>
+  <title>BridgeDeck 桌面控制台 · 远程桌面、AI 适配脚本与 Agent CLI/MCP</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -12,11 +12,12 @@
       <div class="brand-logo">B</div>
       <div>
         <h1>BridgeDeck</h1>
-        <small>桌面控制台 v1.4</small>
+        <small>桌面控制台 v1.5</small>
       </div>
     </div>
     <button class="nav-btn active" data-tab="pair">📱 手机扫码配对</button>
     <button class="nav-btn" data-tab="scripts">⚡ 应用适配脚本</button>
+    <button class="nav-btn" data-tab="agent">🔌 Agent CLI 与 MCP</button>
     <button class="nav-btn" data-tab="workspaces">📁 授权文件目录</button>
     <button class="nav-btn" data-tab="relay">🌐 自建远程服务器</button>
     <button class="nav-btn" data-tab="security">🛡️ 设备与操作日志</button>
@@ -72,6 +73,63 @@
 
       <div class="studio-projects-grid" id="scriptsGrid">
         <div class="muted">正在加载已安装的适配脚本…</div>
+      </div>
+    </section>
+
+    <!-- 2.5. Agent CLI & MCP + Fast Predefined Task Flows -->
+    <section class="section" id="tab-agent">
+      <div class="row" style="justify-content: space-between; margin-top: 0; margin-bottom: 14px;">
+        <div>
+          <h2>🔌 Agent CLI 与 MCP（预定脚本极速操控电脑）</h2>
+          <p class="subtitle" style="margin-bottom: 0;">让 Antigravity / Claude Code / Codex / Cursor / MiniMax 等任意 AI Agent 通过标准 MCP 或 <span class="mono">bridgedeck</span> CLI 调用预定 UIA 脚本完成电脑操作任务——无需慢速截图视觉循环，速度提升 10~50 倍。</p>
+        </div>
+        <div class="row" style="margin-top: 0;">
+          <input type="file" id="importFlowInput" accept=".json,.bridgedeck-flow.json" style="display:none;" />
+          <button class="btn secondary" id="btnRefreshAgentTab">🔄 刷新</button>
+          <button class="btn" id="btnImportFlow">📥 导入任务动作流</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom: 16px;">
+        <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 style="margin:0;">1. 标准 MCP Server 一键接入 (<span class="mono">bridgedeck-mcp</span>)</h3>
+            <span style="font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(16,185,129,0.16); color:#6ee7b7;">13 个极速工具就绪</span>
+          </div>
+          <div class="muted" style="line-height:1.55;">粘贴到 Antigravity (<span class="mono">mcp_config.json</span>)、Claude Desktop / Claude Code、Cursor 或 MiniMax Code 的 MCP 配置中即可直接调用本机脚本与动作流：</div>
+          <pre id="mcpConfigPre" style="margin:0; padding:10px; border-radius:10px; background:#090d16; border:1px solid var(--border); color:#a5f3fc; font-size:11.5px; overflow-x:auto; max-height:135px;">正在生成本机 MCP 配置…</pre>
+          <div class="row" style="margin-top:auto;">
+            <button class="btn sm" id="btnCopyMcpJson">📋 一键复制 MCP JSON 配置</button>
+            <button class="btn sm secondary" id="btnCopyCodexToml">📋 复制 Codex TOML 配置</button>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 style="margin:0;">2. 终端命令行 CLI (<span class="mono">bridgedeck</span>)</h3>
+            <span id="cliPathBadge" style="font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(56,189,248,0.15); color:#7dd3fc;">检测中…</span>
+          </div>
+          <div class="muted" style="line-height:1.55;">不装 MCP 的脚本型 Agent（如 Bash/PowerShell Subagent）可直接在终端敲 <span class="mono">bridgedeck</span> 命令毫秒级读控件树、跑动作流或调其他 AI：</div>
+          <pre id="cliCheatsheetPre" style="margin:0; padding:10px; border-radius:10px; background:#090d16; border:1px solid var(--border); color:#cbd5e1; font-size:11.5px; overflow-x:auto; max-height:135px;">bridgedeck status
+bridgedeck flow run flow-quick-notepad-note --param content="极速写入完成"
+bridgedeck app send script-minimax-code "帮我检查当前项目测试"
+bridgedeck uia inspect "Edge" --max 120</pre>
+          <div class="row" style="margin-top:auto;">
+            <button class="btn emerald sm" id="btnInstallCliPath">⚡ 一键注册 bridgedeck 到系统 PATH</button>
+            <button class="btn secondary sm" id="btnCopyCliSheet">📋 复制 CLI 示例命令</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-bottom: 10px; display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <h3 style="margin:0; font-size:15px;">⚡ 预定任务动作流脚本 (<span class="mono">.bridgedeck-flow.json</span>)</h3>
+          <div class="muted" style="margin-top:3px;">多步桌面操作（拉起软件 → UIA 条件等待 → 精确控件点击 / Unicode 直输 / 跨 AI 委派 → 结果提取）一次跑完；Agent 完成新任务后也可调用 <span class="mono">bridgedeck_save_flow</span> 自动沉淀新脚本到此列表。</div>
+        </div>
+      </div>
+
+      <div class="studio-projects-grid" id="taskFlowsGrid">
+        <div class="muted">正在加载预定任务动作流…</div>
       </div>
     </section>
 

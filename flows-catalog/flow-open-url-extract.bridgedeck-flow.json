@@ -1,0 +1,29 @@
+{
+  "id": "flow-open-url-extract",
+  "name": "极速打开网页并提取无障碍结构（免截图爬虫/操作）",
+  "version": "1.0.0",
+  "author": "BridgeDeck Official",
+  "description": "直接调用系统浏览器打开指定网址，通过 Windows UIA 在百毫秒内提取页面所有可点击按钮、输入框与文本坐标，无需视觉大模型看图。",
+  "tags": ["browser", "uia", "fast"],
+  "params": [
+    { "name": "url", "description": "要打开的目标网址 (https://...)", "required": true, "defaultValue": "https://example.com" },
+    { "name": "browserMatch", "description": "浏览器窗口匹配名 (Edge 或 Chrome)", "required": false, "defaultValue": "Edge" }
+  ],
+  "steps": [
+    {
+      "type": "launch_app",
+      "label": "在浏览器打开目标网址",
+      "target": "{{url}}",
+      "waitWindowMatch": "{{browserMatch}}",
+      "timeoutMs": 6000
+    },
+    { "type": "sleep", "label": "等待页面首屏渲染", "ms": 900 },
+    {
+      "type": "extract_uia",
+      "label": "极速提取浏览器页面 UIA 控件树",
+      "windowMatch": "{{browserMatch}}",
+      "maxNodes": 220
+    }
+  ],
+  "updatedAt": "2026-12-26T00:00:00.000Z"
+}

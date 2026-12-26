@@ -1,5 +1,6 @@
 window.bootInfo = null;
 let latestInspectBundle = null;
+let latestAgentIntegration = null;
 
 window.toast = function toast(msg) {
   const el = document.getElementById('toast');
@@ -32,6 +33,9 @@ function setupTabs() {
       document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
       if (btn.dataset.tab === 'scripts') {
         window.refreshScripts();
+      }
+      if (btn.dataset.tab === 'agent') {
+        window.refreshAgentTab();
       }
     });
   });
@@ -437,9 +441,228 @@ function setupAiWizard() {
   });
 }
 
+window.refreshAgentTab = async function refreshAgentTab() {
+  const flowsGrid = document.getElementById('taskFlowsGrid');
+  try {
+    const [info, flowsRes] = await Promise.all([
+      window.apiFetch('/api/agent-integration'),
+      window.apiFetch('/api/task-flows'),
+    ]);
+    latestAgentIntegration = info;
+
+    const mcpPre = document.getElementById('mcpConfigPre');
+    if (mcpPre) mcpPre.textContent = info.mcpJsonConfig;
+
+    const badge = document.getElementById('cliPathBadge');
+    if (badge) {
+      badge.textContent = info.pathInstalled ? '已注册系统 PATH' : '可一键注册 PATH';
+      badge.style.background = info.pathInstalled ? 'rgba(16,185,129,0.16)' : 'rgba(245,158,11,0.18)';
+      badge.style.color = info.pathInstalled ? '#6ee7b7' : '#fcd34d';
+    }
+
+    const flows = flowsRes.flows || [];
+    if (!flowsGrid) return;
+    if (flows.length === 0) {
+      flowsGrid.innerHTML = '<div class="muted">暂无预定任务动作流，可导入 .bridgedeck-flow.json 或让 Agent 通过 MCP bridgedeck_save_flow 自动创建。</div>';
+      return;
+    }
+
+    flowsGrid.innerHTML = flows
+      .map((fl) => {
+        const stepChain = (fl.steps || []).map((s) => s.type).join(' → ');
+        const paramBadges = (fl.params || [])
+          .map(
+            (p) =>
+              `<span class="mono" style="font-size:11px; padding:1px 6px; border-radius:6px; background:rgba(255,255,255,0.06);">${escapeHtml(p.name)}${p.required ? '*' : ''}</span>`,
+          )
+          .join(' ');
+        return `
+      <div class="proj-card">
+        <div class="proj-head">
+          <div class="proj-icon" style="background:linear-gradient(135deg,#0ea5e9,#6366f1); color:#fff; font-weight:700;">⚡</div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <strong style="font-size:14.5px;">${escapeHtml(fl.name)}</strong>
+              <span class="mono" style="font-size:11px; background:rgba(56,189,248,0.12); padding:2px 6px; border-radius:6px;">${escapeHtml(fl.id)}</span>
+              <span style="font-size:11px; padding:2px 7px; border-radius:999px; background:${fl.builtIn ? 'rgba(16,185,129,0.15); color:#6ee7b7;' : 'rgba(99,102,241,0.18); color:#a5b4fc;'}">
+                ${fl.builtIn ? '内置极速流' : 'Agent 沉淀流'} · ${(fl.steps || []).length} 步
+              </span>
+            </div>
+            <div class="muted" style="margin-top:3px; font-size:11.5px;">步骤链：<span class="mono">${escapeHtml(stepChain)}</span></div>
+          </div>
+        </div>
+        <div class="muted" style="line-height:1.55;">${escapeHtml(fl.description || '')}</div>
+        ${paramBadges ? `<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;"><span class="muted" style="font-size:11px;">参数：</span>${paramBadges}</div>` : ''}
+        <div id="flowRunOut-${escapeHtml(fl.id)}" style="display:none; background:#090d16; border:1px solid var(--border); border-radius:10px; padding:10px; font-size:11.5px; line-height:1.6;"></div>
+        <div class="row" style="margin-top:auto; flex-wrap:wrap;">
+          <button class="btn emerald sm" data-run-flow="${escapeHtml(fl.id)}">▶ 极速试跑</button>
+          <button class="btn secondary sm" data-copy-flow-cli="${escapeHtml(fl.id)}">📋 复制 CLI 命令</button>
+          <button class="btn sm" data-export-flow="${escapeHtml(fl.id)}">📤 导出动作流</button>
+          ${!fl.builtIn ? `<button class="btn danger sm" data-del-flow="${escapeHtml(fl.id)}">删除</button>` : ''}
+        </div>
+      </div>`;
+      })
+      .join('');
+
+    const flowMap = Object.fromEntries(flows.map((f) => [f.id, f]));
+
+    flowsGrid.querySelectorAll('[data-run-flow]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.runFlow;
+        const fl = flowMap[id];
+        if (!fl) return;
+        const params = {};
+        for (const p of fl.params || []) {
+          if (p.required && !p.defaultValue) {
+            const val = window.prompt(`请输入参数 ${p.name}（${p.description}）：`, '');
+            if (val === null) return;
+            params[p.name] = val;
+          } else if (p.defaultValue !== undefined) {
+            params[p.name] = p.defaultValue;
+          }
+        }
+        const out = document.getElementById(`flowRunOut-${id}`);
+        btn.disabled = true;
+        btn.textContent = '执行中…';
+        out.style.display = 'block';
+        out.innerHTML = '<span class="muted">正在通过本机 UIA / Win32 原生通道极速执行动作流…</span>';
+        try {
+          const res = await window.apiFetch(`/api/task-flows/${encodeURIComponent(id)}/run`, {
+            method: 'POST',
+            body: JSON.stringify({ params }),
+          });
+          const stepsHtml = (res.steps || [])
+            .map(
+              (st) =>
+                `<div><span class="mono" style="color:${st.ok ? '#6ee7b7' : '#fda4af'};">[${st.durationMs}ms]</span> #${st.index + 1} ${escapeHtml(st.label)}${st.detail ? ` — <span class="muted">${escapeHtml(st.detail)}</span>` : ''}</div>`,
+            )
+            .join('');
+          out.innerHTML = `
+            <div style="color:${res.ok ? '#6ee7b7' : '#fda4af'}; font-weight:600;">
+              ${res.ok ? '✅ 执行成功' : `❌ ${escapeHtml(res.error || '执行失败')}`}（总耗时 ${res.totalDurationMs}ms）
+            </div>
+            ${stepsHtml}
+          `;
+        } catch (err) {
+          out.innerHTML = `<span style="color:#fda4af;">执行失败：${escapeHtml(err.message)}</span>`;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '▶ 极速试跑';
+        }
+      });
+    });
+
+    flowsGrid.querySelectorAll('[data-copy-flow-cli]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const fl = flowMap[btn.dataset.copyFlowCli];
+        if (!fl) return;
+        const pArgs = (fl.params || [])
+          .filter((p) => p.required || p.defaultValue)
+          .map((p) => `--param ${p.name}="${p.defaultValue || '填写值'}"`)
+          .join(' ');
+        const cmd = `bridgedeck flow run ${fl.id}${pArgs ? ' ' + pArgs : ''}`;
+        await navigator.clipboard.writeText(cmd);
+        window.toast(`已复制命令：${cmd}`);
+      });
+    });
+
+    flowsGrid.querySelectorAll('[data-export-flow]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.exportFlow;
+        try {
+          const res = await fetch(`${window.bootInfo.apiBase}/api/task-flows/${encodeURIComponent(id)}/export`, {
+            headers: { 'x-bridgedeck-admin': window.bootInfo.adminSecret },
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const text = await res.text();
+          const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${id}.bridgedeck-flow.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          window.toast(`已导出 ${id}.bridgedeck-flow.json`);
+        } catch (err) {
+          window.toast(`导出失败：${err.message}`);
+        }
+      });
+    });
+
+    flowsGrid.querySelectorAll('[data-del-flow]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await window.apiFetch(`/api/task-flows/${encodeURIComponent(btn.dataset.delFlow)}`, { method: 'DELETE' });
+        window.toast('已删除任务动作流');
+        window.refreshAgentTab();
+      });
+    });
+  } catch (err) {
+    if (flowsGrid) flowsGrid.innerHTML = `<div class="muted">加载失败：${escapeHtml(err.message)}</div>`;
+  }
+};
+
+function setupAgentIntegrationEvents() {
+  document.getElementById('btnRefreshAgentTab')?.addEventListener('click', () => window.refreshAgentTab());
+
+  document.getElementById('btnCopyMcpJson')?.addEventListener('click', async () => {
+    if (!latestAgentIntegration?.mcpJsonConfig) return;
+    await navigator.clipboard.writeText(latestAgentIntegration.mcpJsonConfig);
+    window.toast('已复制标准 MCP JSON 配置！直接粘贴到 Agent 的 mcpServers 配置即可');
+  });
+
+  document.getElementById('btnCopyCodexToml')?.addEventListener('click', async () => {
+    if (!latestAgentIntegration?.codexTomlConfig) return;
+    await navigator.clipboard.writeText(latestAgentIntegration.codexTomlConfig);
+    window.toast('已复制 Codex MCP TOML 配置！');
+  });
+
+  document.getElementById('btnCopyCliSheet')?.addEventListener('click', async () => {
+    const txt = document.getElementById('cliCheatsheetPre')?.textContent || '';
+    if (!txt) return;
+    await navigator.clipboard.writeText(txt);
+    window.toast('已复制 CLI 极速指令示例');
+  });
+
+  document.getElementById('btnInstallCliPath')?.addEventListener('click', async () => {
+    try {
+      const res = await window.apiFetch('/api/agent-integration/install-path', { method: 'POST' });
+      window.toast(`已将 ${res.binDir} 注册到用户 PATH！新开终端即可直接运行 bridgedeck`);
+      window.refreshAgentTab();
+    } catch (err) {
+      window.toast(`注册 PATH 失败：${err.message}`);
+    }
+  });
+
+  const importFlowInput = document.getElementById('importFlowInput');
+  const btnImportFlow = document.getElementById('btnImportFlow');
+  if (btnImportFlow && importFlowInput) {
+    btnImportFlow.addEventListener('click', () => importFlowInput.click());
+    importFlowInput.addEventListener('change', async () => {
+      const f = importFlowInput.files?.[0];
+      if (!f) return;
+      try {
+        const json = JSON.parse(await f.text());
+        const saved = await window.apiFetch('/api/task-flows', {
+          method: 'POST',
+          body: JSON.stringify(json),
+        });
+        window.toast(`已导入预定任务动作流：${saved.name} (${saved.steps.length} 步)`);
+        window.refreshAgentTab();
+      } catch (err) {
+        window.toast(`导入失败：${err.message}`);
+      } finally {
+        importFlowInput.value = '';
+      }
+    });
+  }
+}
+
 async function init() {
   setupTabs();
   setupAiWizard();
+  setupAgentIntegrationEvents();
   window.bootInfo = await window.bridgeDesktop.getBootstrap();
 
   document.getElementById('btnRotateCode').addEventListener('click', async () => {
@@ -499,6 +722,7 @@ async function init() {
 
   await window.refreshAll();
   await window.refreshScripts();
+  await window.refreshAgentTab();
   setInterval(() => window.refreshAll().catch(() => {}), 10000);
 }
 

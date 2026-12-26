@@ -39,6 +39,17 @@ run(
   root,
 );
 
+// Also bundle standalone zero-dependency CLI & MCP Server CJS binaries for local AI Agents!
+fs.mkdirSync(path.join(stageDir, 'agent-bin'), { recursive: true });
+run(
+  `node "${esbuildCli}" "${path.join(root, 'packages/pc-agent/src/cli.ts')}" --bundle --platform=node --target=node22 --format=cjs --outfile="${path.join(stageDir, 'agent-bin/bridgedeck-cli.cjs')}"`,
+  root,
+);
+run(
+  `node "${esbuildCli}" "${path.join(root, 'packages/pc-agent/src/mcp.ts')}" --bundle --platform=node --target=node22 --format=cjs --outfile="${path.join(stageDir, 'agent-bin/bridgedeck-mcp.cjs')}"`,
+  root,
+);
+
 const stagePkg = {
   name: 'bridgedeck-desktop',
   productName: 'BridgeDeck',
@@ -61,6 +72,7 @@ if (fs.existsSync(defaultAsar)) fs.rmSync(defaultAsar, { force: true });
 fs.cpSync(stageDir, path.join(unpackedDir, 'resources', 'app'), { recursive: true });
 fs.cpSync(mobileDist, path.join(unpackedDir, 'resources', 'mobile-dist'), { recursive: true });
 fs.cpSync(path.join(desktopDir, 'renderer'), path.join(unpackedDir, 'resources', 'desktop-renderer'), { recursive: true });
+fs.cpSync(path.join(stageDir, 'agent-bin'), path.join(unpackedDir, 'resources', 'agent-bin'), { recursive: true });
 fs.cpSync(path.join(desktopDir, 'assets'), path.join(unpackedDir, 'resources', 'assets'), { recursive: true });
 
 const builderCfg = {

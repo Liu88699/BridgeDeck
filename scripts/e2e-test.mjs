@@ -3,9 +3,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { startBridgeDeckServer } from '../packages/pc-agent/dist/index.js';
 import { startRelayServer } from '../packages/relay-server/dist/index.js';
+
+const execFileAsync = promisify(execFile);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, '..');
 
 async function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -204,7 +211,100 @@ async function run() {
     const stats = await statsRes.json();
     assert.ok(stats.cpuCores > 0 && stats.memoryTotalBytes > 0);
 
-    console.log('\n✅ ALL E2E TESTS PASSED (LAN + Self-Hosted Relay + Remote Desktop + Chunked Files + Generic UIA Scripts + Security)!');
+    // 7. Agent CLI & MCP Server (stdio JSON-RPC 2.0 + Fast Predefined Task Flow execution!)
+    console.log('[8/8] Verifying Agent CLI & MCP Server (stdio JSON-RPC + Fast Predefined Task Flows)...');
+    const cliPath = path.join(rootDir, 'packages', 'pc-agent', 'dist', 'cli.js');
+    const mcpPath = path.join(rootDir, 'packages', 'pc-agent', 'dist', 'mcp.js');
+    const testEnv = { ...process.env, BRIDGEDECK_DATA_DIR: tmpData };
+
+    const { stdout: cliOut } = await execFileAsync(process.execPath, [cliPath, 'status', '--json'], {
+      env: testEnv,
+      timeout: 15000,
+      windowsHide: true,
+    });
+    const cliStatus = JSON.parse(cliOut);
+    assert.equal(cliStatus.daemonRunning, true, 'CLI must auto-connect to warm local BridgeDeck daemon');
+    assert.ok(cliStatus.flows.length >= 4, 'CLI must report built-in predefined task flows');
+
+    // Spawn MCP Server over stdio and test initialize -> tools/list -> bridgedeck_save_flow -> bridgedeck_run_flow
+    const mcpChild = spawn(process.execPath, [mcpPath], {
+      env: testEnv,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+
+    const mcpPending = new Map();
+    let mcpBuf = '';
+    mcpChild.stdout.on('data', (chunk) => {
+      mcpBuf += chunk.toString('utf8');
+      let nl;
+      while ((nl = mcpBuf.indexOf('\n')) >= 0) {
+        const line = mcpBuf.slice(0, nl).trim();
+        mcpBuf = mcpBuf.slice(nl + 1);
+        if (!line) continue;
+        const msg = JSON.parse(line);
+        if (msg.id !== undefined && mcpPending.has(msg.id)) {
+          mcpPending.get(msg.id)(msg);
+          mcpPending.delete(msg.id);
+        }
+      }
+    });
+
+    const mcpRpc = (id, method, params = {}) =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`MCP RPC timeout: ${method}`)), 15000);
+        mcpPending.set(id, (res) => {
+          clearTimeout(timer);
+          resolve(res);
+        });
+        mcpChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n', 'utf8');
+      });
+
+    try {
+      const initRpc = await mcpRpc(1, 'initialize', {
+        protocolVersion: '2024-11-05',
+        capabilities: {},
+        clientInfo: { name: 'e2e-agent', version: '1.0.0' },
+      });
+      assert.equal(initRpc.result.serverInfo.name, 'bridgedeck-mcp');
+
+      const listToolsRpc = await mcpRpc(2, 'tools/list');
+      assert.equal(listToolsRpc.result.tools.length, 13, 'MCP Server must expose all 13 fast tools');
+
+      const saveFlowRpc = await mcpRpc(3, 'tools/call', {
+        name: 'bridgedeck_save_flow',
+        arguments: {
+          id: 'flow-e2e-fast-check',
+          name: 'E2E Fast Deterministic Flow',
+          description: 'Multi-step native check without screenshots',
+          params: [{ name: 'pauseMs', description: 'Short pause', required: true, defaultValue: '15' }],
+          steps: [
+            { type: 'handle_dialog', label: 'Optional dialog check', optional: true },
+            { type: 'mouse', label: 'Zero-delta pointer ping', action: { kind: 'move_rel', monitor: 0, dx: 0, dy: 0 } },
+            { type: 'sleep', label: 'Parameterized step', ms: 15 },
+          ],
+        },
+      });
+      assert.ok(!saveFlowRpc.result.isError);
+
+      const runFlowRpc = await mcpRpc(4, 'tools/call', {
+        name: 'bridgedeck_run_flow',
+        arguments: {
+          flowId: 'flow-e2e-fast-check',
+          params: { pauseMs: '15' },
+        },
+      });
+      assert.ok(!runFlowRpc.result.isError, 'MCP bridgedeck_run_flow must succeed');
+      const runResult = JSON.parse(runFlowRpc.result.content[0].text);
+      assert.equal(runResult.ok, true);
+      assert.equal(runResult.steps.length, 3);
+      console.log(`      MCP predefined 3-step TaskFlow executed in ${runResult.totalDurationMs}ms!`);
+    } finally {
+      mcpChild.stdin.end();
+      mcpChild.kill();
+    }
+
+    console.log('\n✅ ALL E2E TESTS PASSED (LAN + Self-Hosted Relay + Remote Desktop + Agent CLI & MCP + Predefined Task Flows + Security)!');
   } finally {
     await agent.close();
     await relayServer.close();

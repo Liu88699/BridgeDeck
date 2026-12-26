@@ -31,6 +31,14 @@ function resolveDesktopRendererDir(): string {
   return path.join(app.getAppPath(), 'renderer');
 }
 
+function resolveAgentBinDir(): string | undefined {
+  const packagedPath = path.join(process.resourcesPath, 'agent-bin');
+  if (app.isPackaged && fs.existsSync(packagedPath)) {
+    return packagedPath;
+  }
+  return undefined;
+}
+
 function createTray(): void {
   const iconPng = resolveAssetPath('assets', 'icon.png');
   const image = fs.existsSync(iconPng) ? nativeImage.createFromPath(iconPng) : nativeImage.createEmpty();
@@ -136,6 +144,8 @@ async function boot(): Promise<void> {
   runtime = await startBridgeDeckServer({
     mobileDistDir: resolveMobileDistDir(),
     desktopRendererDir: resolveDesktopRendererDir(),
+    bundledAgentBinDir: resolveAgentBinDir(),
+    electronExePath: process.execPath,
   });
 
   ipcMain.handle('bd:getBootstrap', async () => {

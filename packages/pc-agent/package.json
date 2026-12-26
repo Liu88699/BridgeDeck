@@ -4,7 +4,9 @@
   "type": "module",
   "main": "./dist/index.js",
   "bin": {
-    "bridgedeck-agent": "./dist/cli.js"
+    "bridgedeck": "./dist/cli.js",
+    "bridgedeck-agent": "./dist/cli.js",
+    "bridgedeck-mcp": "./dist/mcp.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

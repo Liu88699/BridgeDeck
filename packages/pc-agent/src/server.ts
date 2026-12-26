@@ -8,8 +8,10 @@ import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import QRCode from 'qrcode';
 import { WebSocketServer, WebSocket } from 'ws';
+import { fileURLToPath } from 'node:url';
 import {
   AppAdapterScript,
+  AppTaskFlow,
   ChannelConfig,
   ChatAttachment,
   ClientWsEvent,
@@ -34,6 +36,12 @@ import { InboxEngine } from './extensions/inbox.js';
 import { VisualBridgeExtension } from './extensions/visual-bridge.js';
 import { RemoteDesktopExtension } from './extensions/remote-desktop.js';
 import { AppScriptRunner, createBuiltinMiniMaxScript } from './extensions/app-script-runner.js';
+import { TaskFlowEngine } from './extensions/task-flow-engine.js';
+import {
+  ensureAgentBinShims,
+  getAgentIntegrationInfo,
+  installAgentBinToUserPath,
+} from './extensions/agent-bin.js';
 import { AgentManager } from './agent/manager.js';
 import { RelayTunnelClient } from './relay-client.js';
 
@@ -44,6 +52,8 @@ export interface BridgeDeckServerOptions {
   dataDir?: string;
   mobileDistDir?: string;
   desktopRendererDir?: string;
+  bundledAgentBinDir?: string;
+  electronExePath?: string;
 }
 
 export interface BridgeDeckRuntime {
@@ -81,6 +91,20 @@ export async function startBridgeDeckServer(options: BridgeDeckServerOptions = {
   const visual = new VisualBridgeExtension(store.getDataDir());
   const remoteDesktop = new RemoteDesktopExtension(store.getDataDir());
   const scriptRunner = new AppScriptRunner(store.getDataDir());
+  const taskFlowEngine = new TaskFlowEngine(scriptRunner, remoteDesktop, () => store.get().appScripts || []);
+
+  const currentModuleDir = (() => {
+    try {
+      return path.dirname(fileURLToPath(import.meta.url));
+    } catch {
+      return process.cwd();
+    }
+  })();
+  ensureAgentBinShims(store.getDataDir(), {
+    bundledBinDir: options.bundledAgentBinDir,
+    distDir: currentModuleDir,
+    electronExePath: options.electronExePath,
+  });
 
   const app = express();
   app.use(cors());
@@ -573,6 +597,220 @@ export async function startBridgeDeckServer(options: BridgeDeckServerOptions = {
     try {
       const body = req.body as RemoteKeyAction;
       res.json(await remoteDesktop.sendKey(body));
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // ==================== AGENT CLI & MCP INTEGRATION + FAST PREDEFINED TASK FLOWS ====================
+  app.get('/api/agent-integration', (_req, res) => {
+    const info = getAgentIntegrationInfo(store.getDataDir(), {
+      cliScriptPath: fs.existsSync(path.join(store.getDataDir(), 'bin', 'bridgedeck-cli.cjs'))
+        ? undefined
+        : path.join(currentModuleDir, 'cli.js'),
+      mcpScriptPath: fs.existsSync(path.join(store.getDataDir(), 'bin', 'bridgedeck-mcp.cjs'))
+        ? undefined
+        : path.join(currentModuleDir, 'mcp.js'),
+    });
+    res.json({
+      ...info,
+      port,
+      scriptCount: (store.get().appScripts || []).length,
+      flowCount: (store.get().taskFlows || []).length,
+    });
+  });
+
+  app.post('/api/agent-integration/install-path', async (_req, res, next) => {
+    try {
+      const out = await installAgentBinToUserPath(store.getDataDir());
+      store.appendAudit({
+        action: 'agent_cli.install_path',
+        detail: `已配置全局终端 CLI 目录到用户 PATH: ${out.binDir}`,
+        status: 'ok',
+      });
+      res.json(out);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  app.get('/api/task-flows', (_req, res) => {
+    res.json({ flows: store.get().taskFlows || [] });
+  });
+
+  app.post('/api/task-flows', (req, res) => {
+    const body = req.body as Partial<AppTaskFlow>;
+    if (!body || !body.name || !Array.isArray(body.steps)) {
+      res.status(400).json({ error: '无效的任务动作流格式：需要 name 与 steps 数组' });
+      return;
+    }
+    const flow: AppTaskFlow = {
+      id: body.id || `flow-${crypto.randomBytes(4).toString('hex')}`,
+      name: body.name.trim(),
+      version: body.version || '1.0.0',
+      description: body.description || '',
+      author: body.author || 'Local Agent',
+      tags: body.tags || [],
+      params: body.params || [],
+      steps: body.steps,
+      builtIn: false,
+      updatedAt: new Date().toISOString(),
+    };
+    store.update((c) => {
+      if (!c.taskFlows) c.taskFlows = [];
+      const idx = c.taskFlows.findIndex((f) => f.id === flow.id);
+      if (idx >= 0) c.taskFlows[idx] = flow;
+      else c.taskFlows.push(flow);
+    });
+    store.appendAudit({
+      action: 'task_flow.save',
+      detail: `保存预定任务动作流脚本: ${flow.name} (${flow.steps.length} 步)`,
+      status: 'ok',
+    });
+    res.json(flow);
+  });
+
+  app.get('/api/task-flows/:id/export', (req, res) => {
+    const flow = (store.get().taskFlows || []).find((f) => f.id === req.params.id);
+    if (!flow) {
+      res.status(404).json({ error: `未找到任务动作流: ${req.params.id}` });
+      return;
+    }
+    const { builtIn: _b, ...portable } = flow;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(flow.id)}.bridgedeck-flow.json"`);
+    res.send(JSON.stringify(portable, null, 2));
+  });
+
+  app.delete('/api/task-flows/:id', (req, res) => {
+    store.update((c) => {
+      c.taskFlows = (c.taskFlows || []).filter((f) => f.id !== req.params.id || f.builtIn);
+    });
+    res.json({ ok: true });
+  });
+
+  app.post('/api/task-flows/run-adhoc', async (req, res, next) => {
+    try {
+      const { flow, params } = req.body as { flow: AppTaskFlow; params?: Record<string, string> };
+      if (!flow || !Array.isArray(flow.steps)) {
+        res.status(400).json({ error: '需要提供合法的 flow 对象与 steps 数组' });
+        return;
+      }
+      const result = await taskFlowEngine.runFlow(flow, params || {});
+      store.appendAudit({
+        deviceId: req.auth?.deviceId,
+        action: 'task_flow.run_adhoc',
+        detail: `执行临时任务动作流「${flow.name || 'adhoc'}」(${result.totalDurationMs}ms) -> ${result.ok ? '成功' : result.error}`,
+        status: result.ok ? 'ok' : 'error',
+      });
+      res.json(result);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  app.post('/api/task-flows/:id/run', async (req, res, next) => {
+    try {
+      const flow = (store.get().taskFlows || []).find((f) => f.id === req.params.id);
+      if (!flow) {
+        res.status(404).json({ error: `未找到任务动作流: ${req.params.id}` });
+        return;
+      }
+      const { params } = (req.body || {}) as { params?: Record<string, string> };
+      const result = await taskFlowEngine.runFlow(flow, params || {});
+      store.appendAudit({
+        deviceId: req.auth?.deviceId,
+        action: 'task_flow.run',
+        detail: `执行预定动作流「${flow.name}」(${result.totalDurationMs}ms) -> ${result.ok ? '成功' : result.error}`,
+        status: result.ok ? 'ok' : 'error',
+      });
+      res.json(result);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Raw UIA endpoints for arbitrary unadapted desktop windows (used by CLI & MCP)
+  app.post('/api/uia/focus', async (req, res, next) => {
+    try {
+      const { windowMatch, maximize } = req.body as { windowMatch: string; maximize?: boolean };
+      res.json(await scriptRunner.focusWindow(String(windowMatch || ''), Boolean(maximize)));
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  app.post('/api/uia/click', async (req, res, next) => {
+    try {
+      const { windowMatch, name, exact, region, occ, ct, waitMs, forceClick } = req.body as {
+        windowMatch: string;
+        name: string;
+        exact?: boolean;
+        region?: string;
+        occ?: number;
+        ct?: string;
+        waitMs?: number;
+        forceClick?: boolean;
+      };
+      res.json(
+        await scriptRunner.clickRawWindowControl(String(windowMatch || ''), {
+          name: String(name || ''),
+          exact,
+          region,
+          occ,
+          ct,
+          waitMs,
+          forceClick,
+        }),
+      );
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  app.post('/api/uia/send', async (req, res, next) => {
+    try {
+      const { windowMatch, text, files: rawFiles, inputHints, sendButtons } = req.body as {
+        windowMatch: string;
+        text?: string;
+        files?: string[];
+        inputHints?: string[];
+        sendButtons?: string[];
+      };
+      res.json(
+        await scriptRunner.sendRawWindowInput(String(windowMatch || ''), {
+          text,
+          files: rawFiles,
+          inputHints,
+          sendButtons,
+        }),
+      );
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  app.post('/api/app-scripts/:id/send-and-wait', async (req, res, next) => {
+    try {
+      const sc = getScriptById(req.params.id);
+      const { text, absFiles, waitForCompletion, timeoutMs } = req.body as {
+        text?: string;
+        absFiles?: string[];
+        waitForCompletion?: boolean;
+        timeoutMs?: number;
+      };
+      const validFiles = (absFiles || []).filter((f) => f && fs.existsSync(f));
+      const out = await scriptRunner.sendAndWaitForReply(sc, text || '', validFiles, {
+        waitForCompletion: waitForCompletion !== false,
+        timeoutMs,
+      });
+      store.appendAudit({
+        deviceId: req.auth?.deviceId,
+        action: 'script.send_wait',
+        detail: `Agent 调用 ${sc.name} 执行任务 (${out.completed ? '已完成' : '进行中/待确认'})`,
+        status: 'ok',
+      });
+      res.json(out);
     } catch (e) {
       next(e);
     }
@@ -1257,6 +1495,17 @@ export async function startBridgeDeckServer(options: BridgeDeckServerOptions = {
     httpServer.listen(port, cfg.host || '0.0.0.0', () => resolve());
   });
 
+  const runtimeInfoPath = path.join(store.getDataDir(), 'runtime.json');
+  try {
+    fs.writeFileSync(
+      runtimeInfoPath,
+      JSON.stringify({ pid: process.pid, port, startedAt: new Date().toISOString() }, null, 2),
+      'utf8',
+    );
+  } catch {
+    // ignore
+  }
+
   relay.start();
 
   return {
@@ -1272,6 +1521,11 @@ export async function startBridgeDeckServer(options: BridgeDeckServerOptions = {
       relay.stop();
       system.cleanup();
       remoteDesktop.cleanup();
+      try {
+        if (fs.existsSync(runtimeInfoPath)) fs.rmSync(runtimeInfoPath, { force: true });
+      } catch {
+        // ignore
+      }
       for (const c of wsClients) {
         try {
           c.ws.close();

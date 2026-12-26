@@ -9,3 +9,11 @@ export {
   createBuiltinMuseScript,
 } from './extensions/app-script-runner.js';
 export { RemoteDesktopExtension } from './extensions/remote-desktop.js';
+export { TaskFlowEngine, createBuiltinTaskFlows } from './extensions/task-flow-engine.js';
+export { BridgeLocalController } from './local-control.js';
+export { runMcpStdioServer } from './mcp.js';
+export {
+  ensureAgentBinShims,
+  getAgentIntegrationInfo,
+  installAgentBinToUserPath,
+} from './extensions/agent-bin.js';

@@ -38,11 +38,17 @@
   - 电脑端控制台内置 **「🤖 AI 自动适配向导」**，一键抓取目标窗口的**隐私脱敏 UIA 控件树**（长聊天文本与本机路径自动脱敏）并生成完整 AI 提示词；
   - 把提示词发给你电脑上的任意 AI Agent（或直接给 Agent 加载仓库内置的 [`skills/bridgedeck-script-adapter/SKILL.md`](./skills/bridgedeck-script-adapter/SKILL.md)），几秒钟即可生成 `.bridgedeck-script.json`，导入后**无需重新编译 BridgeDeck** 立即生效！
 
-### 4. 📁 电脑文件白名单管理与分片直传
+### 4. 🔌 Agent CLI 与标准 MCP Server（预定脚本极速控机 · 比视觉截图快 10~50 倍）
+传统视觉控机（如 Skyvern / Computer-Use 截图循环）每一步都要截屏等视觉大模型思考数秒；BridgeDeck 内置 **`bridgedeck` CLI** 与 **`bridgedeck-mcp` 标准 MCP Server**，让任意 AI Agent（Antigravity、Claude Code、Codex、Cursor、MiniMax Code）通过**预定任务动作流 (`.bridgedeck-flow.json`)** 与 Windows 原生 UIA 极速完成电脑任务：
+- **一键接入 MCP 与系统 PATH**：电脑控制台新增 **「🔌 Agent CLI 与 MCP」** 面板，一键复制 `mcpServers` 配置或一键注册 `bridgedeck` 全局终端命令（即使只装了便携版 `.exe` 未装 Node.js 也能自动兼容运行，且支持桌面端未启动时离线直跑）。
+- **毫秒级预定动作流 (`bridgedeck_run_flow` / `bridgedeck flow run`)**：支持参数化 `{{变量}}` 的多步桌面操作（`launch_app` → `wait_uia` 140ms 原生条件轮询 → `uia_click` / `type_text` / `uia_send` 跨 AI 委派 → `handle_dialog` → `extract_uia`），5 步桌面操作 `< 1 秒` 跑完！
+- **跑通一次、永久沉淀**：Agent 遇到新任务可先用 `bridgedeck_inspect_uia`（`~120ms` 获取精确按钮名与坐标，无需看图），完成后调用 `bridgedeck_save_flow` 自动保存为预定脚本供后续极速复用。详见 👉 **[《Agent CLI 与 MCP 极速电脑操控指南》](./docs/AGENT_CLI_AND_MCP_GUIDE.md)**。
+
+### 5. 📁 电脑文件白名单管理与分片直传
 - 严格限制在电脑端显式授权的白名单目录内浏览、搜索、在线预览图片/代码、在线编辑文本及安全移入回收站。
 - 支持手机相册、拍照及任意大文件 `2MB` 分片断点上传，并可一键把**电脑已有文件**或**手机刚传的文件**直接投递进桌面 AI 输入框。
 
-### 5. 🌐 局域网直连 + 自建 Linux 远程中继双模网络
+### 6. 🌐 局域网直连 + 自建 Linux 远程中继双模网络
 - **在家/办公室同 Wi-Fi**：手机与电脑局域网毫秒级直连，零流量开销。
 - **外出 4G/5G 跨网连接**：附带轻量级开源 [`packages/relay-server`](./packages/relay-server)（Docker + Caddy 自动 HTTPS 证书），部署在你自己的小型云服务器与域名上，电脑开机主动发起加密反向隧道，无需公网 IP 与路由器端口映射，手机自动优选最快链路。
 
@@ -157,11 +163,13 @@ BridgeDeck/
 │   ├── desktop-app/      # Windows Electron 桌面控制台（扫码配对、脚本管理、AI 自动适配向导、目录授权）
 │   ├── mobile-ui/        # 手机端 React + Tailwind + Capacitor 应用（我的设备、远程桌面、电脑文件、适配软件、我的 AI）
 │   └── relay-server/     # 自建 Linux 云服务器反向 WebSocket/HTTP 流式中继（含 Docker + Caddy 自动 HTTPS）
-├── scripts-catalog/      # 官方跨电脑可导入适配脚本库 (.bridgedeck-script.json)
+├── scripts-catalog/      # 官方跨电脑可导入应用适配脚本库 (.bridgedeck-script.json)
+├── flows-catalog/        # 官方极速预定任务动作流脚本库 (.bridgedeck-flow.json)
 ├── skills/
-│   └── bridgedeck-script-adapter/  # 供本地 AI Agent 直接加载的脚本自动适配 Skill (SKILL.md)
+│   ├── bridgedeck-computer-use/    # 供 AI Agent 通过 MCP/CLI 极速操控电脑与沉淀动作流的 Skill
+│   └── bridgedeck-script-adapter/  # 供 AI Agent 自动生成跨电脑应用适配脚本的 Skill
 ├── scripts/              # 构建打包、CLI 脱敏控件树抓取 (inspect-window-uia.mjs)、跨电脑验证与 E2E 测试脚本
-└── docs/                 # AI 适配指南与 GitHub 开源发布教程
+└── docs/                 # Agent CLI/MCP 指南、AI 适配指南与 GitHub 开源发布教程
 ```
 
 ---

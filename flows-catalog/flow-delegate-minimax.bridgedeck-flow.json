@@ -1,0 +1,25 @@
+{
+  "id": "flow-delegate-minimax",
+  "name": "极速调用 MiniMax Code 执行任务并取回结果",
+  "version": "1.0.0",
+  "author": "BridgeDeck Official",
+  "description": "通过本机 UIA 预定脚本自动唤醒 MiniMax Code、投递指令与本地文件、轮询等待思考完成并直接返回结构化回复（零截图 VLM 耗时）。",
+  "tags": ["ai", "minimax", "delegate"],
+  "params": [
+    { "name": "prompt", "description": "要发给 MiniMax Code 的任务指令", "required": true },
+    { "name": "file", "description": "可选：要一并投递的本机文件绝对路径", "required": false, "defaultValue": "" }
+  ],
+  "steps": [
+    { "type": "launch_app", "label": "确保 MiniMax Code 已启动", "scriptId": "script-minimax-code" },
+    {
+      "type": "uia_send",
+      "label": "注入任务指令并等待完成",
+      "scriptId": "script-minimax-code",
+      "text": "{{prompt}}",
+      "files": ["{{file}}"],
+      "waitForCompletion": true,
+      "timeoutMs": 90000
+    }
+  ],
+  "updatedAt": "2026-12-26T00:00:00.000Z"
+}

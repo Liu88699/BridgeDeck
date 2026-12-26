@@ -549,6 +549,143 @@ export interface MuseComputerUseSettings {
   options: string[];
 }
 
+// ==================== FAST PREDEFINED TASK FLOWS (DETERMINISTIC AGENT PLAYBOOKS) ====================
+
+export interface TaskFlowParamDef {
+  name: string;
+  description: string;
+  required?: boolean;
+  defaultValue?: string;
+}
+
+export type TaskFlowStep =
+  | {
+      type: 'launch_app';
+      label?: string;
+      /** Adapted AppAdapterScript id (e.g. 'script-minimax-code') */
+      scriptId?: string;
+      /** Or executable / command / URL (e.g. 'notepad.exe' or 'https://example.com') */
+      target?: string;
+      args?: string[];
+      waitWindowMatch?: string;
+      timeoutMs?: number;
+    }
+  | {
+      type: 'focus_window';
+      label?: string;
+      windowMatch: string;
+      maximize?: boolean;
+    }
+  | {
+      type: 'uia_click';
+      label?: string;
+      scriptId?: string;
+      windowMatch?: string;
+      name: string;
+      controlType?: string;
+      region?: 'sidebar' | 'main' | '';
+      exact?: boolean;
+      occurrence?: number;
+      forceClick?: boolean;
+      waitMs?: number;
+    }
+  | {
+      type: 'uia_send';
+      label?: string;
+      scriptId?: string;
+      windowMatch?: string;
+      inputHints?: string[];
+      sendButtons?: string[];
+      text?: string;
+      files?: string[];
+      /** Wait until target AI/app finishes thinking and capture latest reply */
+      waitForCompletion?: boolean;
+      timeoutMs?: number;
+    }
+  | {
+      type: 'wait_uia';
+      label?: string;
+      scriptId?: string;
+      windowMatch?: string;
+      containsName: string;
+      controlType?: string;
+      state?: 'appear' | 'disappear';
+      timeoutMs?: number;
+    }
+  | {
+      type: 'hotkey';
+      label?: string;
+      windowMatch?: string;
+      key: string;
+      modifiers?: Array<'ctrl' | 'alt' | 'shift' | 'win'>;
+      waitMs?: number;
+    }
+  | {
+      type: 'type_text';
+      label?: string;
+      windowMatch?: string;
+      text: string;
+      pressEnter?: boolean;
+      waitMs?: number;
+    }
+  | {
+      type: 'mouse';
+      label?: string;
+      action: RemoteMouseAction;
+      waitMs?: number;
+    }
+  | {
+      type: 'handle_dialog';
+      label?: string;
+      buttonKeywords?: string[];
+      optional?: boolean;
+    }
+  | {
+      type: 'extract_uia';
+      label?: string;
+      scriptId?: string;
+      windowMatch?: string;
+      maxNodes?: number;
+    }
+  | {
+      type: 'sleep';
+      label?: string;
+      ms: number;
+    };
+
+export interface AppTaskFlow {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  author?: string;
+  tags?: string[];
+  params?: TaskFlowParamDef[];
+  steps: TaskFlowStep[];
+  builtIn?: boolean;
+  updatedAt: string;
+}
+
+export interface TaskFlowStepResult {
+  index: number;
+  type: TaskFlowStep['type'];
+  label: string;
+  ok: boolean;
+  durationMs: number;
+  detail?: string;
+  output?: unknown;
+}
+
+export interface TaskFlowRunResult {
+  ok: boolean;
+  flowId: string;
+  flowName: string;
+  totalDurationMs: number;
+  steps: TaskFlowStepResult[];
+  finalOutput?: unknown;
+  error?: string;
+}
+
 export const MINIMAX_PRESETS = {
   chinaBaseUrl: 'https://api.minimaxi.com/v1',
   globalBaseUrl: 'https://api.minimax.io/v1',
