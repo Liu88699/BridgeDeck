@@ -1,0 +1,10 @@
+{$DOMAIN} {
+    encode gzip
+    reverse_proxy bridgedeck-relay:8787 {
+        flush_interval -1
+        transport http {
+            read_timeout 120s
+            write_timeout 120s
+        }
+    }
+}

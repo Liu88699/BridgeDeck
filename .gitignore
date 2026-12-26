@@ -1,0 +1,23 @@
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+*.log
+.env
+.DS_Store
+Thumbs.db
+
+# Local build toolchains & packaged binary outputs (published via GitHub Releases)
+.toolchains/
+release/
+packages/desktop-app/out/
+packages/desktop-app/release/
+packages/desktop-app/release-out*/
+packages/desktop-app/.pack-stage/
+
+# Android generated build caches & machine-specific SDK paths
+packages/mobile-ui/android/.gradle/
+packages/mobile-ui/android/build/
+packages/mobile-ui/android/app/build/
+packages/mobile-ui/android/.idea/
+packages/mobile-ui/android/local.properties

@@ -1,0 +1,43 @@
+{
+  "id": "script-minimax-code",
+  "name": "MiniMax Code",
+  "version": "1.1.0",
+  "author": "BridgeDeck Official",
+  "description": "基于 Windows UI Automation 的 MiniMax Code 全功能脚本适配：自动对齐侧边栏、项目、任务、聊天流、思考过程、表格、模型与授权切换及实时预览，支持中英双语回退与跨电脑自动寻路。",
+  "category": "both",
+  "driver": "minimax_uia_v1",
+  "app": {
+    "processNames": ["MiniMax Code", "MiniMax"],
+    "windowTitleMatch": "MiniMax",
+    "launchExeCandidates": [
+      "%LOCALAPPDATA%\\Programs\\MiniMax Code\\MiniMax Code.exe",
+      "C:\\Program Files\\MiniMax Code\\MiniMax Code.exe",
+      "D:\\Program Files\\MiniMax Code\\MiniMax Code.exe"
+    ],
+    "launchArgs": ["--force-renderer-accessibility"]
+  },
+  "selectors": {
+    "sidebarSeparator": "Resize sidebar",
+    "expandSidebar": "展开侧边栏",
+    "collapseSidebar": "收起侧边栏",
+    "navItems": ["新建任务", "Bunny", "轻应用", "插件・技能", "定时", "资料空间", "网站", "远程"],
+    "envTabs": ["本地", "云端"],
+    "inputBoxHints": ["试试按 ↑", "输入消息", "问任何问题", "输入 @", "Ask anything", "Type a message"],
+    "sendButtons": ["发送消息", "继续执行", "停止生成", "暂停", "Send message", "Send", "Continue", "Stop"],
+    "attachButton": "添加附件或技能",
+    "modelButtonHints": ["选择模型", "Select model", "M3.1", "M4", "M3", "DeepSeek", "Flash", "Claude", "GPT"],
+    "permissionButtonHints": ["始终授权", "智能授权", "主动询问", "Always allow", "Smart allow", "Ask every time"],
+    "terminalButton": "打开终端",
+    "workspaceButton": "工作区面板"
+  },
+  "rules": {
+    "defaultSidebarWidth": 300,
+    "taskItemControlTypes": ["Button"],
+    "userTurnEndButtons": ["回退", "Rollback", "Revert"],
+    "assistantTurnEndButtons": ["点赞", "Like", "Upvote"],
+    "thinkingIndicators": ["停止", "暂停", "Stop", "Pause"],
+    "approvalButtonKeywords": ["允许", "批准", "同意", "拒绝", "取消", "Allow", "Approve", "Deny", "Reject"]
+  },
+  "uploadFolder": ".bridgedeck-inbox/minimax",
+  "updatedAt": "2026-12-26T00:00:00.000Z"
+}

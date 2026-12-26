@@ -1,0 +1,22 @@
+{
+  "name": "@bridgedeck/desktop-app",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "BridgeDeck Windows Desktop Client & Embedded PC Agent",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"const fs=require('fs');fs.copyFileSync('src/preload.cjs','dist/preload.cjs')\"",
+    "start": "electron .",
+    "pack:win": "npm run build && electron-builder --win --config electron-builder.yml"
+  },
+  "dependencies": {
+    "@bridgedeck/pc-agent": "1.0.0",
+    "@bridgedeck/shared": "1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "electron": "^35.2.0",
+    "electron-builder": "^26.0.12",
+    "typescript": "^5.8.2"
+  }
+}

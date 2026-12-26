@@ -1,0 +1,40 @@
+{
+  "id": "script-muse",
+  "name": "Muse 暮色",
+  "version": "1.1.0",
+  "author": "BridgeDeck Official",
+  "description": "基于 Windows UI Automation 的 Muse (暮色) 聊天与电脑控制适配脚本：支持聊天与手机/电脑文件直传、思考等待状态，手机端可直接通过可视按键开关「在此电脑上操控计算机」并切换「每次询问 / 始终允许 / 始终拒绝」；关闭或每次询问时自动保留电脑端批准卡片按键供一键确认。",
+  "category": "both",
+  "driver": "muse_uia_v1",
+  "app": {
+    "processNames": ["Muse.Root", "Muse"],
+    "windowTitleMatch": "Muse",
+    "uiaWindowMatch": "Hatch",
+    "appUserModelId": "Facebook.Muse_8xx8rvfyw5nnt!App",
+    "launchExeCandidates": ["%USERPROFILE%\\Desktop\\Muse.lnk"]
+  },
+  "selectors": {
+    "sidebarSeparator": "",
+    "expandSidebar": "",
+    "collapseSidebar": "",
+    "navItems": [],
+    "envTabs": [],
+    "inputBoxHints": ["消息", "Message", "Type a message"],
+    "sendButtons": ["发送", "Send", "停止", "Stop"],
+    "attachButton": "附加文件",
+    "modelButtonHints": [],
+    "permissionButtonHints": [],
+    "terminalButton": "",
+    "workspaceButton": ""
+  },
+  "rules": {
+    "defaultSidebarWidth": 100,
+    "userTurnStartMarkers": ["你：", "你:", "You:"],
+    "userTurnEndButtons": ["复制回复", "Copy reply"],
+    "assistantTurnEndButtons": ["留下心情", "Add reaction", "React"],
+    "thinkingIndicators": ["正在输入", "思考", "处理", "Typing", "Thinking", "停止", "Stop"],
+    "approvalButtonKeywords": ["允许", "批准", "同意", "确认", "拒绝", "取消", "Allow", "Approve", "Deny", "Reject"]
+  },
+  "uploadFolder": ".bridgedeck-inbox/muse",
+  "updatedAt": "2026-12-26T00:00:00.000Z"
+}

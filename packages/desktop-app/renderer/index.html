@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BridgeDeck 桌面控制台 · 远程桌面与 AI 应用适配</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">B</div>
+      <div>
+        <h1>BridgeDeck</h1>
+        <small>桌面控制台 v1.4</small>
+      </div>
+    </div>
+    <button class="nav-btn active" data-tab="pair">📱 手机扫码配对</button>
+    <button class="nav-btn" data-tab="scripts">⚡ 应用适配脚本</button>
+    <button class="nav-btn" data-tab="workspaces">📁 授权文件目录</button>
+    <button class="nav-btn" data-tab="relay">🌐 自建远程服务器</button>
+    <button class="nav-btn" data-tab="security">🛡️ 设备与操作日志</button>
+    <div class="status-pill" id="statusPill">正在启动本地服务…</div>
+  </aside>
+
+  <main class="main">
+    <!-- 1. Pairing -->
+    <section class="section active" id="tab-pair">
+      <h2>连接手机端（局域网直连 / 远程中继）</h2>
+      <p class="subtitle">打开手机端 BridgeDeck App 或扫码打开网页，输入下方 6 位配对码即可绑定本电脑，体验远程桌面（屏幕缩放 + 虚拟键鼠）、电脑文件互传与本地 AI 原生遥控。</p>
+      <div class="grid-2">
+        <div class="card qr-wrap">
+          <h3>手机扫码连接（同 Wi-Fi 推荐）</h3>
+          <img id="qrImg" alt="Pairing QR Code" />
+          <div class="muted" id="lanUrlsText">正在获取局域网地址…</div>
+        </div>
+        <div class="card">
+          <h3>6 位一次性安全配对码</h3>
+          <div class="pair-code" id="pairCodeText">------</div>
+          <div class="row">
+            <button class="btn" id="btnRotateCode">刷新配对码</button>
+            <button class="btn secondary" id="btnOpenMobileWeb">在本机预览手机界面</button>
+          </div>
+          <div style="margin-top: 14px;" class="muted">
+            <div>设备 ID：<span class="mono" id="deviceIdText">-</span></div>
+            <div style="margin-top: 6px;">远程中继入口：<span class="mono" id="relayUrlText">未配置</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. App Adapter Scripts + AI Self-Adaptation Wizard -->
+    <section class="section" id="tab-scripts">
+      <div class="row" style="justify-content: space-between; margin-top: 0; margin-bottom: 14px;">
+        <div>
+          <h2>⚡ 应用适配脚本（后台自动对齐 · AI 自适应 · 跨电脑复用）</h2>
+          <p class="subtitle" style="margin-bottom: 0;">通过 Windows UI 自动化静默读取原版软件所有按键、列表、聊天流与模型参数；遇到美化包/插件修改或新软件，点「🤖 AI 自动适配向导」一键生成提示词发给本机 Agent 即可自动修复或适配。</p>
+        </div>
+        <div class="row" style="margin-top: 0;">
+          <input type="file" id="importScriptInput" accept=".json,.bridgedeck-script.json" style="display:none;" />
+          <button class="btn secondary" id="btnRefreshScripts">🔄 刷新</button>
+          <button class="btn amber" id="btnOpenAiWizard">🤖 AI 自动适配向导</button>
+          <button class="btn" id="btnImportScript">📥 导入适配脚本</button>
+        </div>
+      </div>
+
+      <div class="card" style="background: rgba(16,185,129,0.06); border-color: rgba(16,185,129,0.25); font-size: 12.5px; line-height: 1.7;">
+        <strong style="color:#6ee7b7;">💡 跨电脑复用与 AI 自愈适配：</strong>
+        1）内置脚本支持中英双语回退与开始菜单/注册表自动寻路（即使装在 D 盘/E 盘也能自动拉起）；<br />
+        2）如果某台电脑装了特殊主题美化包、语言包，或你想适配全新的桌面软件（如 Cursor / Claude Desktop / Trae），点击右上角 <strong>「🤖 AI 自动适配向导」</strong> 导出脱敏控件树并一键复制提示词发给电脑上的 AI Agent，将生成的 <span class="mono">.bridgedeck-script.json</span> 导入即可免编译生效！
+      </div>
+
+      <div class="studio-projects-grid" id="scriptsGrid">
+        <div class="muted">正在加载已安装的适配脚本…</div>
+      </div>
+    </section>
+
+    <!-- 3. Workspaces -->
+    <section class="section" id="tab-workspaces">
+      <h2>手机可访问的电脑文件目录（白名单沙箱）</h2>
+      <p class="subtitle">手机仅允许在以下你显式授权的目录内读写和上传文件，严格防止越权访问系统敏感目录。</p>
+      <div class="card">
+        <div class="row" style="margin-top: 0; margin-bottom: 12px;">
+          <button class="btn" id="btnAddWorkspace">+ 选择电脑文件夹添加到白名单</button>
+        </div>
+        <div id="workspacesList"></div>
+      </div>
+    </section>
+
+    <!-- 4. Self-Hosted Relay -->
+    <section class="section" id="tab-relay">
+      <h2>自建 Linux 远程中继服务器（域名接入）</h2>
+      <p class="subtitle">部署好开源中继包到你的 Linux 服务器并解析域名后，在此填写域名与密钥，电脑即会自动建立加密反向隧道（无需公网 IP）。</p>
+      <div class="card">
+        <label style="display:flex; align-items:center; gap:8px; margin-bottom: 12px; font-size:13px;">
+          <input type="checkbox" id="relayEnabled" style="width:auto;" />
+          <span>启用出站远程中继连接</span>
+        </label>
+        <div style="margin-bottom: 10px;">
+          <div class="muted" style="margin-bottom: 4px;">中继服务器域名地址（如 https://bridge.yourdomain.com）</div>
+          <input id="relayServerUrl" placeholder="https://bridge.yourdomain.com" />
+        </div>
+        <div style="margin-bottom: 12px;">
+          <div class="muted" style="margin-bottom: 4px;">中继连接密钥 (RELAY_SECRET)</div>
+          <input id="relaySecret" type="password" placeholder="填写服务器 .env 中的 RELAY_SECRET" />
+        </div>
+        <div class="row">
+          <button class="btn" id="btnSaveRelay">保存并连接中继服务器</button>
+          <span class="muted" id="relayStatusLabel">状态：未启用</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Security & Audit -->
+    <section class="section" id="tab-security">
+      <h2>已绑定手机设备与安全操作日志</h2>
+      <p class="subtitle">可随时一键吊销任意手机的访问权限，所有文件操作、远程桌面与脚本操作均留有审计记录。</p>
+      <div class="card">
+        <h3>已配对手机列表</h3>
+        <div id="devicesList"></div>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content: space-between; margin-top: 0; margin-bottom: 10px;">
+          <h3 style="margin: 0;">最近操作日志</h3>
+          <button class="btn secondary" id="btnRefreshAudit">刷新日志</button>
+        </div>
+        <div id="auditList"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- AI Self-Adaptation Wizard Modal -->
+  <div class="modal-mask" id="aiAdaptModal">
+    <div class="modal-box" style="max-width: 680px;">
+      <div class="row" style="justify-content: space-between; margin-top:0;">
+        <div>
+          <h3 style="font-size:16px; margin:0;">🤖 AI 自动适配 / 修复脚本向导</h3>
+          <div class="muted" style="margin-top:3px;">自动抓取目标窗口的脱敏 UIA 控件树（长聊天文本与本机用户名自动脱敏），生成标准提示词交给本机 AI Agent（Antigravity / Claude Code / Codex / MiniMax）直接写出 <span class="mono">.bridgedeck-script.json</span>。</div>
+        </div>
+        <button class="btn sm secondary" id="btnCloseAiWizard">✕</button>
+      </div>
+
+      <div>
+        <div class="row" style="justify-content: space-between; margin-top:0; margin-bottom:6px;">
+          <span class="muted">1. 点选已打开的电脑窗口（或手动输入窗口标题关键字）</span>
+          <button class="btn sm secondary" id="btnReloadAdaptWins">🔄 刷新窗口列表</button>
+        </div>
+        <div class="win-pick-list" id="adaptWinList">正在读取当前打开的窗口…</div>
+      </div>
+
+      <div class="row" style="gap: 10px;">
+        <div style="flex:1;">
+          <div class="muted" style="margin-bottom:4px;">目标窗口匹配关键字 (windowTitleMatch)</div>
+          <input id="adaptMatchInput" placeholder="例如 Cursor / Claude / Trae / MiniMax / Antigravity" />
+        </div>
+        <div style="width:180px;">
+          <div class="muted" style="margin-bottom:4px;">进程名 (processName)</div>
+          <input id="adaptProcInput" placeholder="例如 Cursor" />
+        </div>
+        <div style="align-self: flex-end;">
+          <button class="btn emerald" id="btnRunInspectUia">🔍 抓取脱敏控件树</button>
+        </div>
+      </div>
+
+      <div id="adaptInspectStatus" class="muted" style="font-size:12px;">尚未抓取控件树。请先选择上方窗口并点击「🔍 抓取脱敏控件树」。</div>
+
+      <div>
+        <div class="muted" style="margin-bottom:4px;">2. 生成的 AI 适配提示词（发给你的本地 AI Agent，把返回的 JSON 保存为 <span class="mono">xxx.bridgedeck-script.json</span> 后点「📥 导入适配脚本」即可）</div>
+        <textarea id="adaptPromptBox" rows="9" readonly placeholder="抓取控件树后将在此自动生成完整提示词…" style="width:100%; background:#090d16; color:#e2e8f0; border:1px solid var(--border); border-radius:10px; padding:10px; font-family:Consolas,monospace; font-size:11.5px; resize:vertical;"></textarea>
+      </div>
+
+      <div class="row" style="justify-content: flex-end;">
+        <button class="btn secondary" id="btnDownloadInspectJson" disabled>💾 下载脱敏 uia-inspect.json</button>
+        <button class="btn" id="btnCopyAiPrompt" disabled>📋 一键复制完整 AI 提示词</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="./app.js"></script>
+</body>
+</html>

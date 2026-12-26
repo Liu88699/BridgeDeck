@@ -1,0 +1,43 @@
+{
+  "id": "script-generic-template",
+  "name": "通用 AI 桌面软件模板 (generic_uia_v1)",
+  "version": "1.0.0",
+  "author": "BridgeDeck Community",
+  "description": "免编译声明式 UIA 适配模板（适用于 Claude Desktop / Cursor / Trae / ChatGPT Desktop 及各类装有主题美化包的 Electron/WinUI 软件）。配合「🤖 AI 自动适配向导」替换 windowTitleMatch 与 selectors 即可导入使用。",
+  "category": "both",
+  "driver": "generic_uia_v1",
+  "app": {
+    "processNames": ["Claude", "Cursor"],
+    "windowTitleMatch": "Claude",
+    "launchExeCandidates": [],
+    "launchArgs": ["--force-renderer-accessibility"]
+  },
+  "selectors": {
+    "sidebarSeparator": "Resize sidebar",
+    "expandSidebar": "",
+    "collapseSidebar": "",
+    "navItems": ["新建对话", "New chat", "New Chat"],
+    "envTabs": [],
+    "inputBoxHints": ["输入消息", "Reply", "Message", "Ask anything"],
+    "sendButtons": ["发送", "Send", "停止", "Stop"],
+    "attachButton": "Attach",
+    "modelButtonHints": ["选择模型", "Select model", "Claude", "Sonnet", "Opus", "GPT"],
+    "permissionButtonHints": [],
+    "terminalButton": "",
+    "workspaceButton": ""
+  },
+  "rules": {
+    "defaultSidebarWidth": 280,
+    "taskItemControlTypes": ["Button", "Hyperlink", "ListItem"],
+    "ignoreSidebarNames": ["设置", "Settings"],
+    "userTurnStartMarkers": ["您说", "You said", "你：", "You:"],
+    "userTurnEndButtons": ["回退", "Edit"],
+    "assistantTurnStartMarkers": ["Thinking", "智能体正在工作"],
+    "assistantTurnEndButtons": ["点赞", "Like", "Retry", "Regenerate"],
+    "thinkingIndicators": ["停止", "Stop", "Generating", "Thinking"],
+    "approvalButtonKeywords": ["允许", "批准", "同意", "拒绝", "取消", "Allow", "Approve", "Deny"],
+    "ignoreChatNames": []
+  },
+  "uploadFolder": ".bridgedeck-inbox/generic-ai",
+  "updatedAt": "2026-12-26T00:00:00.000Z"
+}

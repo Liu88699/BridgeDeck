@@ -1,0 +1,17 @@
+{
+  "name": "BridgeDeck 手机直连电脑",
+  "short_name": "BridgeDeck",
+  "description": "手机直接管理电脑文件、视觉映射遥控 MiniMax / Antigravity 与本地 AI 助手",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

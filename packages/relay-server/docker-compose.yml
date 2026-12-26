@@ -1,0 +1,32 @@
+services:
+  bridgedeck-relay:
+    build:
+      context: ../..
+      dockerfile: packages/relay-server/Dockerfile
+    container_name: bridgedeck-relay
+    restart: unless-stopped
+    environment:
+      - RELAY_PORT=8787
+      - RELAY_SECRET=${RELAY_SECRET}
+    expose:
+      - "8787"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: bridgedeck-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - DOMAIN=${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - bridgedeck-relay
+
+volumes:
+  caddy_data:
+  caddy_config:

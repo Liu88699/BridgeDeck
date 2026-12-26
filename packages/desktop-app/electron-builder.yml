@@ -1,0 +1,26 @@
+appId: com.bridgedeck.desktop
+productName: BridgeDeck
+copyright: Copyright © 2026 BridgeDeck Open Source
+directories:
+  output: release
+files:
+  - dist/**/*
+  - renderer/**/*
+  - assets/**/*
+  - package.json
+extraResources:
+  - from: ../mobile-ui/dist
+    to: mobile-dist
+  - from: renderer
+    to: desktop-renderer
+  - from: assets
+    to: assets
+win:
+  icon: assets/icon.png
+  target:
+    - target: portable
+      arch:
+        - x64
+portable:
+  artifactName: BridgeDeck-Windows-Portable.exe
+asar: false

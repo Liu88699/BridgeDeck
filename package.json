@@ -1,0 +1,28 @@
+{
+  "name": "bridgedeck",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Open-source mobile-to-PC file manager, remote desktop (zoom + virtual mouse/keyboard) & local AI native hub (MiniMax, Antigravity, Muse, generic_uia_v1) with LAN direct & self-hosted Linux relay.",
+  "license": "MIT",
+  "workspaces": [
+    "packages/shared",
+    "packages/pc-agent",
+    "packages/relay-server",
+    "packages/mobile-ui",
+    "packages/desktop-app"
+  ],
+  "scripts": {
+    "build:shared": "npm -w @bridgedeck/shared run build",
+    "build:agent": "npm -w @bridgedeck/pc-agent run build",
+    "build:relay": "npm -w @bridgedeck/relay-server run build",
+    "build:mobile": "npm -w @bridgedeck/mobile-ui run build",
+    "build:desktop": "npm -w @bridgedeck/desktop-app run build",
+    "build:all": "npm run build:shared && npm run build:agent && npm run build:relay && npm run build:mobile && npm run build:desktop",
+    "dev:agent": "npm -w @bridgedeck/pc-agent run dev",
+    "dev:relay": "npm -w @bridgedeck/relay-server run dev",
+    "dev:mobile": "npm -w @bridgedeck/mobile-ui run dev",
+    "inspect:uia": "node scripts/inspect-window-uia.mjs",
+    "test:cross-pc": "node scripts/verify-cross-pc.mjs",
+    "test:e2e": "node scripts/e2e-test.mjs"
+  }
+}

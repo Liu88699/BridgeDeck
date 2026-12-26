@@ -1,0 +1,44 @@
+name: Build & Publish Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows-and-relay:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build all packages & run verification
+        run: |
+          npm run build:all
+          node scripts/verify-cross-pc.mjs
+
+      - name: Package Windows Portable EXE & Linux Relay Deploy Bundle
+        run: |
+          node scripts/package-desktop.mjs
+          node scripts/package-relay.mjs
+          Compress-Archive -Path release/relay-linux-deploy/* -DestinationPath release/BridgeDeck-Relay-Linux-Deploy.zip -Force
+
+      - name: Upload GitHub Release Assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/BridgeDeck-Windows-Portable.exe
+            release/BridgeDeck-Relay-Linux-Deploy.zip
+            scripts-catalog/*.bridgedeck-script.json
