@@ -201,3 +201,9 @@ BridgeDeck/
 ## 📜 开源协议
 
 本项目基于 [MIT License](./LICENSE) 开源，欢迎自由使用、自建部署以及提交新的 `.bridgedeck-script.json` 软件适配脚本 PR！
+
+---
+
+## 🔗 友情链接
+
+- [LINUX DO](https://linux.do/) — 新的理想型社区，本项目认可并感谢 LINUX DO 社区的开源分享氛围
